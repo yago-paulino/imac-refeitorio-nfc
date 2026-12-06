@@ -1,5 +1,5 @@
-var VERSAO = 'imac-nfc-v1';
-var ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
+var VERSAO = 'imac-nfc-v2';
+var ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './nfc.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSAO).then(function (c) { return c.addAll(ARQUIVOS); }).then(function () { return self.skipWaiting(); }));
