@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#5b4636">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>IMAC - Refeitório</title>
+<style>
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:#faf8f4; color:#5b4636; font-family:Arial,Helvetica,sans-serif; display:flex; flex-direction:column; user-select:none; -webkit-user-select:none; }
+  .topo { background:#5b4636; color:#ffc20e; display:flex; justify-content:space-between; align-items:stretch; font-size:20px; font-weight:bold; }
+  .topo .logo { background:#fff; padding:6px 18px; display:flex; align-items:center; }
+  .topo .logo img { height:44px; width:auto; display:block; }
+  .topo .tit { flex:1; padding:0 22px; display:flex; align-items:center; }
+  .topo .rel { padding:0 22px; display:flex; align-items:center; }
+  .faixa { background:#f2a93c; color:#5b4636; padding:5px 22px; font-size:13px; font-weight:bold; }
+  #aviso { display:none; background:#9a4a35; color:#fff; padding:10px 22px; font-size:15px; font-weight:bold; text-align:center; }
+  #corpo { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
+  .grande { font-size:34px; font-weight:bold; }
+  .medio { font-size:20px; }
+  .peq { font-size:14px; color:#80705f; }
+  .tag { display:inline-block; padding:7px 22px; border-radius:20px; font-size:20px; font-weight:bold; }
+  .ico { font-size:88px; line-height:1; }
+  button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
+  .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
+  #manual { display:flex; gap:6px; align-items:center; }
+  #manual input { font-size:14px; padding:6px 8px; border:1px solid #5b4636; border-radius:6px; width:140px; }
+  #manual button, .mini { font-size:13px; padding:7px 12px; }
+  .ponto { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .form { display:flex; flex-direction:column; gap:10px; width:min(520px,90vw); text-align:left; user-select:text; -webkit-user-select:text; }
+  .form label { font-size:14px; font-weight:bold; }
+  .form input { font-size:16px; padding:10px; border:2px solid #5b4636; border-radius:8px; width:100%; }
+  .erro { color:#9a4a35; font-weight:bold; font-size:14px; }
+</style>
+</head>
+<body>
+<div class="topo">
+  <div class="logo"><img alt="IMAC" src="icon-192.png"></div>
+  <div class="tit">Refeitório</div>
+  <div class="rel" id="hora">--:--</div>
+</div>
+<div class="faixa">Indústria de Massas Congeladas · Logística e Expedição</div>
+<div id="aviso">Sem internet. Os registros ficam salvos no tablet e são enviados sozinhos quando a conexão voltar.</div>
+<div id="corpo"></div>
+<div class="rodape">
+  <span><span class="ponto" id="ponto"></span><span id="conexao"></span></span>
+  <span id="pend"></span>
+  <span id="ultima"></span>
+  <span>Registros hoje: <b id="cont">0</b></span>
+  <span id="manual"><input id="cod" placeholder="Código do cartão" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
+</div>
+
+<script>
+  var JANELAS_PADRAO = [
+    { nome:'Lanche matinal', a:5, b:8 }, { nome:'Lanche intermediário', a:9, b:11 },
+    { nome:'Almoço', a:11, b:14 }, { nome:'Lanche da tarde', a:14, b:17 }
+  ];
+  var CORES = { 'Lanche matinal':['#f2a93c','#5b4636'], 'Lanche intermediário':['#f7d77a','#5b4636'],
+                'Almoço':['#5b4636','#ffc20e'], 'Lanche da tarde':['#a0764f','#ffffff'], 'Fora de horário':['#9a4a35','#ffffff'] };
+  var K_FILA = 'imac_fila', K_PESSOAS = 'imac_pessoas', K_CONT = 'imac_cont', K_ULT = 'imac_ultsync', K_CFG = 'imac_cfg';
+  var mem = {};
+  var syncing = false, lastUid = '', lastTs = 0, timer = null, nfcOk = false, erroChave = false;
+
+  function lerLS(k, padrao) {
+    try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : padrao; } catch (e) { return mem[k] !== undefined ? mem[k] : padrao; }
+  }
+  function gravarLS(k, v) { mem[k] = v; try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+  function norm(s) { return String(s || '').replace(/[^0-9a-zA-Z]/g, '').toUpperCase(); }
+  function p2(n) { return ('0' + n).slice(-2); }
+  function hhmm(d) { return p2(d.getHours()) + ':' + p2(d.getMinutes()); }
+  function diaKey(d) { return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()); }
+
+  function cfg() { return lerLS(K_CFG, null); }
+  function janelas() { var c = lerLS(K_PESSOAS, null); return c && c.janelas ? c.janelas : JANELAS_PADRAO; }
+  function refeicaoDe(d) {
+    var h = d.getHours() + d.getMinutes() / 60, r = 'Fora de horário', jan = '';
+    janelas().forEach(function (j) { if (h >= j.a && h < j.b) { r = j.nome; jan = 'Janela das ' + j.a + 'h às ' + j.b + 'h'; } });
+    return { nome: r, janela: jan || 'Registro salvo mesmo fora da janela' };
+  }
+  function tag(nome) {
+    var c = CORES[nome] || CORES['Fora de horário'], t = el('span', 'tag', nome);
+    t.style.background = c[0]; t.style.color = c[1]; return t;
+  }
+  function contador() {
+    var c = lerLS(K_CONT, { dia: '', n: 0 }), hoje = diaKey(new Date());
+    if (c.dia !== hoje) c = { dia: hoje, n: 0 };
+    return c;
+  }
+  function somarContador() { var c = contador(); c.n++; gravarLS(K_CONT, c); }
+
+  function status() {
+    var on = navigator.onLine, fila = lerLS(K_FILA, []);
+    document.getElementById('aviso').style.display = on ? 'none' : 'block';
+    document.getElementById('ponto').style.background = on ? '#3b6d11' : '#9a4a35';
+    document.getElementById('conexao').textContent = on ? 'Online' : 'Sem internet';
+    document.getElementById('pend').textContent = fila.length ? ('Pendentes de envio: ' + fila.length) : 'Tudo sincronizado';
+    var u = lerLS(K_ULT, 0);
+    document.getElementById('ultima').textContent = u ? ('Última sincronização: ' + hhmm(new Date(u))) : '';
+    document.getElementById('cont').textContent = contador().n;
+    document.getElementById('hora').textContent = hhmm(new Date());
+  }
+
+  function ocioso() {
+    var c = document.getElementById('corpo'); c.innerHTML = '';
+    if (!cfg()) { configurar(); return; }
+    var r = refeicaoDe(new Date());
+    c.appendChild(el('div', 'ico', '◎'));
+    c.appendChild(el('div', 'grande', 'Aproxime seu cartão'));
+    c.appendChild(tag(r.nome));
+    c.appendChild(el('div', 'peq', r.janela));
+    if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
+    if (!nfcOk) {
+      var b = el('button', '', 'Iniciar leitura do cartão');
+      b.addEventListener('click', iniciarNFC);
+      c.appendChild(b);
+    }
+  }
+
+  function configurar() {
+    clearTimeout(timer);
+    var c = document.getElementById('corpo'); c.innerHTML = '';
+    var atual = cfg() || { url: '', key: '' };
+    var f = el('div', 'form');
+    f.appendChild(el('div', 'grande', 'Configuração do tablet'));
+    f.appendChild(el('label', '', 'Endereço do Apps Script (termina em /exec)'));
+    var u = el('input'); u.value = atual.url; u.placeholder = 'https://script.google.com/macros/s/.../exec'; f.appendChild(u);
+    f.appendChild(el('label', '', 'Chave de acesso'));
+    var k = el('input'); k.value = atual.key; k.placeholder = 'a mesma chave definida no script'; f.appendChild(k);
+    var e = el('div', 'erro'); f.appendChild(e);
+    var b = el('button', '', 'Salvar');
+    b.addEventListener('click', function () {
+      var url = u.value.trim(), key = k.value.trim();
+      if (url.indexOf('https://script.google.com/') !== 0 || !key) { e.textContent = 'Informe o endereço do script e a chave.'; return; }
+      gravarLS(K_CFG, { url: url, key: key }); erroChave = false;
+      ocioso(); carregarPessoas(); sincronizar();
+    });
+    f.appendChild(b);
+    c.appendChild(f);
+  }
+
+  function mostrar(uid, p, quando) {
+    var c = document.getElementById('corpo'); c.innerHTML = '';
+    var r = refeicaoDe(quando);
+    var ok = el('div', 'ico', p ? '✓' : '!'); ok.style.color = p ? '#3b6d11' : '#854f0b';
+    c.appendChild(ok);
+    c.appendChild(el('div', 'peq', p ? 'Registro confirmado' : 'Registro salvo, cartão sem cadastro'));
+    c.appendChild(el('div', 'grande', p ? p.nome : 'Cartão não cadastrado'));
+    c.appendChild(el('div', 'medio', p ? p.setor : ('Código do cartão: ' + uid)));
+    c.appendChild(tag(r.nome));
+    c.appendChild(el('div', 'medio', 'Hoje às ' + hhmm(quando)));
+    clearTimeout(timer); timer = setTimeout(ocioso, 4500);
+  }
+
+  function registrar(bruto) {
+    if (!cfg()) return;
+    var uid = norm(bruto), agora = Date.now();
+    if (!uid) return;
+    if (uid === lastUid && agora - lastTs < 6000) return;
+    lastUid = uid; lastTs = agora;
+    var c = lerLS(K_PESSOAS, { pessoas: {} });
+    var p = c.pessoas ? c.pessoas[uid] : null;
+    var fila = lerLS(K_FILA, []);
+    fila.push({ id: agora.toString(36) + Math.random().toString(36).slice(2, 8), ts: agora, uid: uid });
+    gravarLS(K_FILA, fila);
+    somarContador();
+    mostrar(uid, p, new Date(agora));
+    status();
+    sincronizar();
+  }
+
+  function api(url, opcoes) {
+    var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 25000);
+    opcoes = opcoes || {}; opcoes.signal = ctl.signal;
+    return fetch(url, opcoes).then(function (r) { clearTimeout(t); return r.json(); })
+      .catch(function (e) { clearTimeout(t); throw e; });
+  }
+
+  function sincronizar() {
+    var C = cfg();
+    if (syncing || !navigator.onLine || !C) return;
+    var fila = lerLS(K_FILA, []);
+    if (!fila.length) return;
+    var lote = fila.slice(0, 40);
+    syncing = true;
+    api(C.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                 body: JSON.stringify({ action: 'registrar', key: C.key, lote: lote }) })
+      .then(function (r) {
+        syncing = false;
+        if (r && r.ok) {
+          var feitos = {}; (r.ids || []).forEach(function (i) { feitos[i] = true; });
+          gravarLS(K_FILA, lerLS(K_FILA, []).filter(function (x) { return !feitos[x.id]; }));
+          gravarLS(K_ULT, Date.now()); erroChave = false;
+          status();
+          if (lerLS(K_FILA, []).length) sincronizar();
+        } else if (r && r.erro === 'chave') { erroChave = true; status(); }
+      })
+      .catch(function () { syncing = false; status(); });
+  }
+
+  function carregarPessoas() {
+    var C = cfg();
+    if (!navigator.onLine || !C) return;
+    api(C.url + '?action=pessoas&key=' + encodeURIComponent(C.key))
+      .then(function (r) {
+        if (r && r.ok) { gravarLS(K_PESSOAS, r); erroChave = false; }
+        else if (r && r.erro === 'chave') { erroChave = true; }
+        if (!document.querySelector('.form') && !document.querySelector('.ico')) ocioso();
+      })
+      .catch(function () {});
+  }
+
+  function iniciarNFC() {
+    if (!('NDEFReader' in window)) { aviso('Este navegador não lê NFC. Use o Chrome no Android ou um leitor externo.'); return; }
+    try {
+      var leitor = new NDEFReader();
+      leitor.scan().then(function () {
+        nfcOk = true; ocioso();
+        leitor.onreading = function (ev) { registrar(ev.serialNumber); };
+      }).catch(function () { aviso('Não foi possível ativar o NFC. Ligue o NFC do tablet e permita o acesso.'); });
+    } catch (e) { aviso('Não foi possível ativar o NFC neste navegador.'); }
+  }
+  function aviso(t) {
+    var c = document.getElementById('corpo'), a = c.querySelector('.erro');
+    if (!a) { a = el('div', 'erro'); c.appendChild(a); }
+    a.textContent = t;
+  }
+
+  var buffer = '', ultimaTecla = 0;
+  document.addEventListener('keydown', function (e) {
+    var t = e.target && e.target.tagName;
+    if (t === 'INPUT') return;
+    var agora = Date.now();
+    if (agora - ultimaTecla > 120) buffer = '';
+    ultimaTecla = agora;
+    if (e.key === 'Enter') { if (buffer.length >= 4) registrar(buffer); buffer = ''; }
+    else if (e.key.length === 1) buffer += e.key;
+  });
+  document.getElementById('enviar').addEventListener('click', function () {
+    var i = document.getElementById('cod'); registrar(i.value); i.value = '';
+  });
+  document.getElementById('cod').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { registrar(this.value); this.value = ''; }
+  });
+  document.getElementById('cfg').addEventListener('click', configurar);
+
+  window.addEventListener('online', function () { status(); carregarPessoas(); sincronizar(); });
+  window.addEventListener('offline', status);
+
+  function manterTelaLigada() {
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) manterTelaLigada(); });
+  manterTelaLigada();
+
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
+
+  // Configuracao rapida por link: .../#url=<endereco>&key=<chave>  (o trecho apos # nao vai para o servidor)
+  (function () {
+    var h = location.hash.replace(/^#/, '');
+    if (!h) return;
+    var p = {}; h.split('&').forEach(function (x) { var i = x.indexOf('='); if (i > 0) p[x.slice(0, i)] = decodeURIComponent(x.slice(i + 1)); });
+    if (p.url && p.key) { gravarLS(K_CFG, { url: p.url, key: p.key }); history.replaceState(null, '', location.pathname + location.search); }
+  })();
+
+  ocioso(); status();
+  carregarPessoas(); sincronizar();
+  setInterval(status, 15000);
+  setInterval(sincronizar, 20000);
+  setInterval(carregarPessoas, 600000);
+</script>
+</body>
+</html>
