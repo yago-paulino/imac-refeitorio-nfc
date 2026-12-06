@@ -24,7 +24,7 @@
   .medio { font-size:20px; }
   .peq { font-size:14px; color:#80705f; }
   .tag { display:inline-block; padding:7px 22px; border-radius:20px; font-size:20px; font-weight:bold; }
-  .ico { font-size:88px; line-height:1; }
+  .ico { width:140px; height:140px; object-fit:contain; display:block; margin:0 auto; }
   button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
   .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
   #manual { display:flex; gap:6px; align-items:center; }
@@ -109,7 +109,7 @@
     var c = document.getElementById('corpo'); c.innerHTML = '';
     if (!cfg()) { configurar(); return; }
     var r = refeicaoDe(new Date());
-    c.appendChild(el('div', 'ico', '◎'));
+    var logo = document.createElement('img'); logo.src = 'nfc.png'; logo.alt = 'NFC'; logo.className = 'ico'; c.appendChild(logo);
     c.appendChild(el('div', 'grande', 'Aproxime seu cartão'));
     c.appendChild(tag(r.nome));
     c.appendChild(el('div', 'peq', r.janela));
