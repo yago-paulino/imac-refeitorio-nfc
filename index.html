@@ -28,13 +28,25 @@
   button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
   .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
   #manual { display:flex; gap:6px; align-items:center; }
-  #manual input { font-size:14px; padding:6px 8px; border:1px solid #5b4636; border-radius:6px; width:140px; }
+  #manual input { font-size:14px; padding:6px 8px; border:1px solid #5b4636; border-radius:6px; width:220px; }
   #manual button, .mini { font-size:13px; padding:7px 12px; }
   .ponto { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:middle; }
   .form { display:flex; flex-direction:column; gap:10px; width:min(520px,90vw); text-align:left; user-select:text; -webkit-user-select:text; }
   .form label { font-size:14px; font-weight:bold; }
   .form input { font-size:16px; padding:10px; border:2px solid #5b4636; border-radius:8px; width:100%; }
   .erro { color:#9a4a35; font-weight:bold; font-size:14px; }
+  @media (max-width:600px) {
+    #corpo { padding:16px; gap:12px; }
+    .grande { font-size:clamp(22px,7vw,34px); overflow-wrap:anywhere; max-width:100%; }
+    .medio { font-size:17px; }
+    .tag { font-size:17px; padding:6px 16px; max-width:100%; }
+    button { font-size:18px; padding:14px 20px; max-width:100%; }
+    .rodape { flex-direction:column; align-items:stretch; gap:8px; padding:10px 16px; text-align:center; }
+    .rodape > span { min-width:0; }
+    #manual { width:100%; }
+    #manual input { flex:1; width:auto; min-width:0; font-size:16px; }
+    #manual button, .mini { flex:0 0 auto; }
+  }
 </style>
 </head>
 <body>
@@ -51,7 +63,7 @@
   <span id="pend"></span>
   <span id="ultima"></span>
   <span>Registros hoje: <b id="cont">0</b></span>
-  <span id="manual"><input id="cod" placeholder="Código do cartão" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
+  <span id="manual"><input id="cod" placeholder="Nome" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
 </div>
 
 <script>
@@ -173,6 +185,25 @@
     sincronizar();
   }
 
+  function semAcento(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  // Procura a pessoa pelo nome digitado; devolve { uid } se achou uma única, ou { msg } com o motivo
+  function acharPorNome(texto) {
+    var alvo = semAcento(texto), pessoas = lerLS(K_PESSOAS, { pessoas: {} }).pessoas || {};
+    if (!alvo) return { msg: 'Digite o nome da pessoa.' };
+    var chaves = Object.keys(pessoas);
+    if (!chaves.length) return { msg: 'A lista de pessoas está vazia. Verifique a conexão e a configuração do tablet.' };
+    var exatos = chaves.filter(function (k) { return semAcento(pessoas[k].nome) === alvo; });
+    var achados = exatos.length ? exatos : chaves.filter(function (k) { return semAcento(pessoas[k].nome).indexOf(alvo) >= 0; });
+    if (achados.length === 1) return { uid: achados[0] };
+    if (achados.length > 1) return { msg: 'Mais de uma pessoa com esse nome. Digite o nome completo.' };
+    return { msg: 'Pessoa não encontrada. Confira o nome digitado.' };
+  }
+  function registrarManual() {
+    var i = document.getElementById('cod'), r = acharPorNome(i.value);
+    if (r.uid) { registrar(r.uid); i.value = ''; }
+    else { aviso(r.msg); }
+  }
+
   function api(url, opcoes) {
     var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 25000);
     opcoes = opcoes || {}; opcoes.signal = ctl.signal;
@@ -240,11 +271,9 @@
     if (e.key === 'Enter') { if (buffer.length >= 4) registrar(buffer); buffer = ''; }
     else if (e.key.length === 1) buffer += e.key;
   });
-  document.getElementById('enviar').addEventListener('click', function () {
-    var i = document.getElementById('cod'); registrar(i.value); i.value = '';
-  });
+  document.getElementById('enviar').addEventListener('click', registrarManual);
   document.getElementById('cod').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { registrar(this.value); this.value = ''; }
+    if (e.key === 'Enter') registrarManual();
   });
   document.getElementById('cfg').addEventListener('click', configurar);
 
