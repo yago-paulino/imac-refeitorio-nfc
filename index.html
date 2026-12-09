@@ -128,7 +128,7 @@
     if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
     if (!nfcOk) {
       var b = el('button', '', 'Iniciar leitura do cartão');
-      b.addEventListener('click', iniciarNFC);
+      b.addEventListener('click', function () { iniciarNFC(true); });
       c.appendChild(b);
     }
   }
@@ -185,7 +185,7 @@
     sincronizar();
   }
 
-  function semAcento(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+  function semAcento(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').toLowerCase().trim(); }
   // Procura a pessoa pelo nome digitado; devolve { uid } se achou uma única, ou { msg } com o motivo
   function acharPorNome(texto) {
     var alvo = semAcento(texto), pessoas = lerLS(K_PESSOAS, { pessoas: {} }).pessoas || {};
@@ -245,15 +245,34 @@
       .catch(function () {});
   }
 
-  function iniciarNFC() {
-    if (!('NDEFReader' in window)) { aviso('Este navegador não lê NFC. Use o Chrome no Android ou um leitor externo.'); return; }
-    try {
-      var leitor = new NDEFReader();
-      leitor.scan().then(function () {
-        nfcOk = true; ocioso();
-        leitor.onreading = function (ev) { registrar(ev.serialNumber); };
-      }).catch(function () { aviso('Não foi possível ativar o NFC. Ligue o NFC do tablet e permita o acesso.'); });
-    } catch (e) { aviso('Não foi possível ativar o NFC neste navegador.'); }
+  // Leitura contínua: começa sozinha ao abrir a página e se reinicia ao voltar para ela.
+  // Se o navegador exigir um toque antes de liberar o NFC, a leitura começa no primeiro toque/tecla.
+  var iniciando = false;
+  var aoToque = function () { iniciarNFC(true); };
+  function esperarToque() {
+    document.addEventListener('pointerdown', aoToque);
+    document.addEventListener('keydown', aoToque);
+  }
+  function iniciarNFC(manual) {
+    document.removeEventListener('pointerdown', aoToque);
+    document.removeEventListener('keydown', aoToque);
+    if (iniciando) return;
+    if (!('NDEFReader' in window)) { if (manual) aviso('Este navegador não lê NFC. Use o Chrome no Android ou um leitor externo.'); return; }
+    var leitor;
+    try { leitor = new NDEFReader(); }
+    catch (e) { if (manual) aviso('Não foi possível ativar o NFC neste navegador.'); return; }
+    iniciando = true;
+    leitor.onreading = function (ev) { registrar(ev.serialNumber); };
+    leitor.onreadingerror = function () { aviso('Cartão não lido. Aproxime o cartão de novo.'); };
+    leitor.scan().then(function () {
+      iniciando = false;
+      var era = nfcOk; nfcOk = true;
+      if (!era) ocioso();
+    }).catch(function () {
+      iniciando = false;
+      if (manual) aviso('Não foi possível ativar o NFC. Ligue o NFC do tablet e permita o acesso.');
+      else if (!nfcOk) esperarToque();
+    });
   }
   function aviso(t) {
     var c = document.getElementById('corpo'), a = c.querySelector('.erro');
@@ -283,7 +302,9 @@
   function manterTelaLigada() {
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
   }
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) manterTelaLigada(); });
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) { manterTelaLigada(); iniciarNFC(false); }
+  });
   manterTelaLigada();
 
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js').catch(function () {}); }
@@ -297,6 +318,7 @@
   })();
 
   ocioso(); status();
+  iniciarNFC(false);
   carregarPessoas(); sincronizar();
   setInterval(status, 15000);
   setInterval(sincronizar, 20000);
