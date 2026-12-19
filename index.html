@@ -163,11 +163,35 @@
     c.appendChild(f);
   }
 
+  // Bip de confirmação (gerado pelo navegador, sem arquivo de som).
+  // Alguns navegadores só liberam o som depois do primeiro toque na tela; por isso o áudio é preparado no primeiro toque.
+  var audioCtx = null;
+  function prepararAudio() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  document.addEventListener('pointerdown', prepararAudio);
+  function bip(freq, dur) {
+    try {
+      prepararAudio();
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.value = 0.25;
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
   function mostrar(uid, p, quando) {
     var c = document.getElementById('corpo'); c.innerHTML = '';
     document.getElementById('camwrap').style.display = 'none'; // a confirmação ocupa a área da câmera
+    bip(p ? 1000 : 400, 0.2); // agudo: cadastrado; grave: não cadastrado
     var r = refeicaoDe(quando);
-    var ok = el('div', 'ico', p ? '✓' : '!'); ok.style.color = p ? '#3b6d11' : '#854f0b';
+    var ok = el('div', 'ico', p ? '✓' : '!');
+    ok.style.cssText = 'width:110px;height:110px;border-radius:50%;background:' + (p ? '#3b6d11' : '#854f0b') +
+      ';color:#fff;font-size:72px;font-weight:bold;line-height:110px;text-align:center;';
     c.appendChild(ok);
     c.appendChild(el('div', 'peq', p ? 'Registro confirmado' : 'Registro salvo, pessoa sem cadastro'));
     c.appendChild(el('div', 'grande', p ? p.nome : 'Pessoa não cadastrada'));
