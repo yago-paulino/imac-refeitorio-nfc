@@ -20,7 +20,7 @@
   .faixa { background:#f2a93c; color:#5b4636; padding:5px 22px; font-size:13px; font-weight:bold; }
   #aviso { display:none; background:#9a4a35; color:#fff; padding:10px 22px; font-size:15px; font-weight:bold; text-align:center; }
   #corpo { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:center; justify-content:safe center; gap:14px; padding:20px; text-align:center; }
-  #camwrap { display:none; position:relative; background:#000; height:80vh; flex:0 0 auto; }
+  #camwrap { display:none; position:relative; background:#000; height:72vh; flex:0 0 auto; }
   #cam { width:100%; height:100%; object-fit:cover; display:block; }
   #cam.frontal { transform:scaleX(-1); }
   #cammsg { position:absolute; left:0; right:0; bottom:0; background:rgba(91,70,54,.88); color:#ffc20e; font-size:14px; font-weight:bold; padding:5px 10px; text-align:center; }
@@ -29,7 +29,7 @@
   .peq { font-size:14px; color:#80705f; }
   .tag { display:inline-block; padding:7px 22px; border-radius:20px; font-size:20px; font-weight:bold; }
   .ico { width:140px; height:140px; object-fit:contain; display:block; margin:0 auto; }
-  img.scanme { width:auto; height:210px; max-width:90%; }
+  img.scanme { width:auto; height:189px; max-width:90%; }
   button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
   .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
   #manual { display:flex; gap:6px; align-items:center; }
@@ -44,9 +44,9 @@
   @media (max-width:600px) {
     #corpo { padding:12px 16px; gap:18px; }
     #corpo .grande { margin:8px 0; }
-    #camwrap { height:34vh; min-height:169px; }
+    #camwrap { height:30.6vh; min-height:152px; }
     .ico { width:80px; height:80px; }
-    img.scanme { width:auto; height:clamp(130px,24vh,190px); }
+    img.scanme { width:auto; height:clamp(117px,21.6vh,171px); }
     .grande { font-size:clamp(22px,7vw,34px); overflow-wrap:anywhere; max-width:100%; }
     .medio { font-size:17px; }
     .tag { font-size:17px; padding:6px 16px; max-width:100%; }
@@ -54,7 +54,7 @@
     .rodape { flex-direction:column; align-items:stretch; gap:8px; padding:10px 8px; text-align:center; }
     .rodape > span { min-width:0; }
     #manual { width:100%; }
-    #manual input { flex:1 1 100%; width:100%; min-width:0; font-size:16px; }
+    #manual input { flex:1 1 100%; width:100%; min-width:0; font-size:14px; padding:5px 7px; }
     #manual { gap:4px; flex-wrap:wrap; justify-content:center; }
     #manual button, .mini { flex:0 0 auto; font-size:12px; padding:6px 7px; }
   }
@@ -165,6 +165,7 @@
 
   function mostrar(uid, p, quando) {
     var c = document.getElementById('corpo'); c.innerHTML = '';
+    document.getElementById('camwrap').style.display = 'none'; // a confirmação ocupa a área da câmera
     var r = refeicaoDe(quando);
     var ok = el('div', 'ico', p ? '✓' : '!'); ok.style.color = p ? '#3b6d11' : '#854f0b';
     c.appendChild(ok);
