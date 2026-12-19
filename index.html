@@ -42,8 +42,8 @@
   .form input { font-size:16px; padding:10px; border:2px solid #5b4636; border-radius:8px; width:100%; }
   .erro { color:#9a4a35; font-weight:bold; font-size:14px; }
   @media (max-width:600px) {
-    #corpo { padding:12px 16px; gap:18px; }
-    #corpo .grande { margin:8px 0; }
+    #corpo { padding:12px 16px; gap:12px; }
+    #corpo .grande { margin:0; }
     #camwrap { height:30.6vh; min-height:152px; }
     .ico { width:80px; height:80px; }
     img.scanme { width:auto; height:clamp(117px,21.6vh,171px); }
@@ -132,10 +132,8 @@
   function ocioso() {
     var c = document.getElementById('corpo'); c.innerHTML = '';
     if (!cfg()) { configurar(); return; }
-    var r = refeicaoDe(new Date());
     var logo = document.createElement('img'); logo.src = 'scanme.png'; logo.alt = 'Scan me'; logo.className = 'ico scanme'; c.appendChild(logo);
     c.appendChild(el('div', 'grande', 'Apresente seu QR Code '));
-    c.appendChild(tag(r.nome));
     if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
     iniciarCamera();
   }
