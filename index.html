@@ -28,6 +28,7 @@
   .peq { font-size:14px; color:#80705f; }
   .tag { display:inline-block; padding:7px 22px; border-radius:20px; font-size:20px; font-weight:bold; }
   .ico { width:140px; height:140px; object-fit:contain; display:block; margin:0 auto; }
+  img.scanme { width:auto; height:210px; max-width:90%; }
   button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
   .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
   #manual { display:flex; gap:6px; align-items:center; }
@@ -42,6 +43,7 @@
     #corpo { padding:12px 16px; gap:10px; }
     #camwrap { height:130px; }
     .ico { width:80px; height:80px; }
+    img.scanme { width:auto; height:118px; }
     .grande { font-size:clamp(22px,7vw,34px); overflow-wrap:anywhere; max-width:100%; }
     .medio { font-size:17px; }
     .tag { font-size:17px; padding:6px 16px; max-width:100%; }
@@ -127,7 +129,7 @@
     var c = document.getElementById('corpo'); c.innerHTML = '';
     if (!cfg()) { configurar(); return; }
     var r = refeicaoDe(new Date());
-    var logo = document.createElement('img'); logo.src = 'nfc.png'; logo.alt = 'NFC'; logo.className = 'ico'; c.appendChild(logo);
+    var logo = document.createElement('img'); logo.src = 'scanme.png'; logo.alt = 'Scan me'; logo.className = 'ico scanme'; c.appendChild(logo);
     c.appendChild(el('div', 'grande', 'Mostre o QR Code do crachá'));
     c.appendChild(tag(r.nome));
     c.appendChild(el('div', 'peq', r.janela));
