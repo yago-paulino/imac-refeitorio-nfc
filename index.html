@@ -19,8 +19,8 @@
   .topo .rel { padding:0 22px; display:flex; align-items:center; }
   .faixa { background:#f2a93c; color:#5b4636; padding:5px 22px; font-size:13px; font-weight:bold; }
   #aviso { display:none; background:#9a4a35; color:#fff; padding:10px 22px; font-size:15px; font-weight:bold; text-align:center; }
-  #corpo { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
-  #camwrap { display:none; position:relative; background:#000; height:62vh; flex:0 0 auto; }
+  #corpo { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:center; justify-content:safe center; gap:14px; padding:20px; text-align:center; }
+  #camwrap { display:none; position:relative; background:#000; height:80vh; flex:0 0 auto; }
   #cam { width:100%; height:100%; object-fit:cover; display:block; }
   #cam.frontal { transform:scaleX(-1); }
   #cammsg { position:absolute; left:0; right:0; bottom:0; background:rgba(91,70,54,.88); color:#ffc20e; font-size:14px; font-weight:bold; padding:5px 10px; text-align:center; }
@@ -33,8 +33,8 @@
   button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
   .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
   #manual { display:flex; gap:6px; align-items:center; }
-  #manual { flex-wrap:wrap; justify-content:flex-end; }
-  #manual input { font-size:14px; padding:6px 8px; border:1px solid #5b4636; border-radius:6px; width:220px; }
+  #manual { flex-wrap:wrap; justify-content:center; }
+  #manual input { font-size:14px; padding:6px 8px; border:1px solid #5b4636; border-radius:6px; width:220px; text-align:center; }
   #manual button, .mini { font-size:13px; padding:7px 12px; }
   .ponto { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:middle; }
   .form { display:flex; flex-direction:column; gap:10px; width:min(520px,90vw); text-align:left; user-select:text; -webkit-user-select:text; }
@@ -42,20 +42,21 @@
   .form input { font-size:16px; padding:10px; border:2px solid #5b4636; border-radius:8px; width:100%; }
   .erro { color:#9a4a35; font-weight:bold; font-size:14px; }
   @media (max-width:600px) {
-    #corpo { padding:12px 16px; gap:10px; }
-    #camwrap { height:40vh; }
+    #corpo { padding:12px 16px; gap:18px; }
+    #corpo .grande { margin:8px 0; }
+    #camwrap { height:34vh; min-height:169px; }
     .ico { width:80px; height:80px; }
-    img.scanme { width:auto; height:118px; }
+    img.scanme { width:auto; height:clamp(130px,24vh,190px); }
     .grande { font-size:clamp(22px,7vw,34px); overflow-wrap:anywhere; max-width:100%; }
     .medio { font-size:17px; }
     .tag { font-size:17px; padding:6px 16px; max-width:100%; }
     button { font-size:18px; padding:14px 20px; max-width:100%; }
-    .rodape { flex-direction:column; align-items:stretch; gap:8px; padding:10px 16px; text-align:center; }
+    .rodape { flex-direction:column; align-items:stretch; gap:8px; padding:10px 8px; text-align:center; }
     .rodape > span { min-width:0; }
     #manual { width:100%; }
     #manual input { flex:1 1 100%; width:100%; min-width:0; font-size:16px; }
-    #manual { gap:5px; }
-    #manual button, .mini { flex:0 0 auto; font-size:12px; padding:6px 8px; }
+    #manual { gap:4px; flex-wrap:wrap; justify-content:center; }
+    #manual button, .mini { flex:0 0 auto; font-size:12px; padding:6px 7px; }
   }
 </style>
 </head>
@@ -121,7 +122,7 @@
     document.getElementById('aviso').style.display = on ? 'none' : 'block';
     document.getElementById('ponto').style.background = on ? '#3b6d11' : '#9a4a35';
     document.getElementById('conexao').textContent = on ? 'Online' : 'Sem internet';
-    document.getElementById('pend').textContent = fila.length ? ('Pendentes de envio: ' + fila.length) : 'Tudo sincronizado';
+    document.getElementById('pend').textContent = fila.length ? ('Pendentes de envio: ' + fila.length) : '';
     var u = lerLS(K_ULT, 0);
     document.getElementById('ultima').textContent = u ? ('Última sincronização: ' + hhmm(new Date(u))) : '';
     document.getElementById('cont').textContent = contador().n;
@@ -135,7 +136,6 @@
     var logo = document.createElement('img'); logo.src = 'scanme.png'; logo.alt = 'Scan me'; logo.className = 'ico scanme'; c.appendChild(logo);
     c.appendChild(el('div', 'grande', 'Apresente seu QR Code '));
     c.appendChild(tag(r.nome));
-    c.appendChild(el('div', 'peq', r.janela));
     if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
     iniciarCamera();
   }
