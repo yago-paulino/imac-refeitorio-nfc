@@ -20,8 +20,9 @@
   .faixa { background:#f2a93c; color:#5b4636; padding:5px 22px; font-size:13px; font-weight:bold; }
   #aviso { display:none; background:#9a4a35; color:#fff; padding:10px 22px; font-size:15px; font-weight:bold; text-align:center; }
   #corpo { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
-  #camwrap { display:none; position:relative; background:#000; height:200px; flex:0 0 auto; }
+  #camwrap { display:none; position:relative; background:#000; height:62vh; flex:0 0 auto; }
   #cam { width:100%; height:100%; object-fit:cover; display:block; }
+  #cam.frontal { transform:scaleX(-1); }
   #cammsg { position:absolute; left:0; right:0; bottom:0; background:rgba(91,70,54,.88); color:#ffc20e; font-size:14px; font-weight:bold; padding:5px 10px; text-align:center; }
   .grande { font-size:34px; font-weight:bold; }
   .medio { font-size:20px; }
@@ -32,6 +33,7 @@
   button { font:bold 20px Arial; color:#5b4636; background:#ffc20e; border:0; border-radius:10px; padding:16px 30px; }
   .rodape { background:#efe3d0; padding:9px 22px; font-size:14px; display:flex; flex-wrap:wrap; gap:10px 24px; justify-content:space-between; align-items:center; }
   #manual { display:flex; gap:6px; align-items:center; }
+  #manual { flex-wrap:wrap; justify-content:flex-end; }
   #manual input { font-size:14px; padding:6px 8px; border:1px solid #5b4636; border-radius:6px; width:220px; }
   #manual button, .mini { font-size:13px; padding:7px 12px; }
   .ponto { display:inline-block; width:11px; height:11px; border-radius:50%; margin-right:6px; vertical-align:middle; }
@@ -41,7 +43,7 @@
   .erro { color:#9a4a35; font-weight:bold; font-size:14px; }
   @media (max-width:600px) {
     #corpo { padding:12px 16px; gap:10px; }
-    #camwrap { height:130px; }
+    #camwrap { height:40vh; }
     .ico { width:80px; height:80px; }
     img.scanme { width:auto; height:118px; }
     .grande { font-size:clamp(22px,7vw,34px); overflow-wrap:anywhere; max-width:100%; }
@@ -51,8 +53,9 @@
     .rodape { flex-direction:column; align-items:stretch; gap:8px; padding:10px 16px; text-align:center; }
     .rodape > span { min-width:0; }
     #manual { width:100%; }
-    #manual input { flex:1; width:auto; min-width:0; font-size:16px; }
-    #manual button, .mini { flex:0 0 auto; }
+    #manual input { flex:1 1 100%; width:100%; min-width:0; font-size:16px; }
+    #manual { gap:5px; }
+    #manual button, .mini { flex:0 0 auto; font-size:12px; padding:6px 8px; }
   }
 </style>
 </head>
@@ -70,8 +73,8 @@
   <span><span class="ponto" id="ponto"></span><span id="conexao"></span></span>
   <span id="pend"></span>
   <span id="ultima"></span>
+  <span id="manual"><input id="cod" placeholder="Nome" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="girar" type="button" class="mini" title="Trocar entre câmera frontal e traseira">Girar câmera</button><button id="camtog" type="button" class="mini" title="Ligar ou desligar a câmera">Câmera</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
   <span>Registros hoje: <b id="cont">0</b></span>
-  <span id="manual"><input id="cod" placeholder="Nome" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="camtog" type="button" class="mini" title="Ligar ou desligar a câmera">Câmera</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
 </div>
 
 <script>
@@ -134,11 +137,6 @@
     c.appendChild(tag(r.nome));
     c.appendChild(el('div', 'peq', r.janela));
     if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
-    if (!nfcOk && 'NDEFReader' in window) {
-      var b = el('button', '', 'Iniciar leitura do cartão');
-      b.addEventListener('click', function () { iniciarNFC(true); });
-      c.appendChild(b);
-    }
     iniciarCamera();
   }
 
@@ -170,9 +168,9 @@
     var r = refeicaoDe(quando);
     var ok = el('div', 'ico', p ? '✓' : '!'); ok.style.color = p ? '#3b6d11' : '#854f0b';
     c.appendChild(ok);
-    c.appendChild(el('div', 'peq', p ? 'Registro confirmado' : 'Registro salvo, cartão sem cadastro'));
-    c.appendChild(el('div', 'grande', p ? p.nome : 'Cartão não cadastrado'));
-    c.appendChild(el('div', 'medio', p ? p.setor : ('Código do cartão: ' + uid)));
+    c.appendChild(el('div', 'peq', p ? 'Registro confirmado' : 'Registro salvo, pessoa sem cadastro'));
+    c.appendChild(el('div', 'grande', p ? p.nome : 'Pessoa não cadastrada'));
+    c.appendChild(el('div', 'medio', p ? p.setor : ('Código: ' + uid)));
     c.appendChild(tag(r.nome));
     c.appendChild(el('div', 'medio', 'Hoje às ' + hhmm(quando)));
     clearTimeout(timer); timer = setTimeout(ocioso, 4500);
@@ -267,21 +265,19 @@
     document.removeEventListener('pointerdown', aoToque);
     document.removeEventListener('keydown', aoToque);
     if (iniciando) return;
-    if (!('NDEFReader' in window)) { if (manual) aviso('Este navegador não lê NFC. Use o Chrome no Android ou um leitor externo.'); return; }
+    if (!('NDEFReader' in window)) return;
     var leitor;
     try { leitor = new NDEFReader(); }
-    catch (e) { if (manual) aviso('Não foi possível ativar o NFC neste navegador.'); return; }
+    catch (e) { return; }
     iniciando = true;
     leitor.onreading = function (ev) { registrar(ev.serialNumber); };
-    leitor.onreadingerror = function () { aviso('Cartão não lido. Aproxime o cartão de novo.'); };
     leitor.scan().then(function () {
       iniciando = false;
       var era = nfcOk; nfcOk = true;
       if (!era) ocioso();
     }).catch(function () {
       iniciando = false;
-      if (manual) aviso('Não foi possível ativar o NFC. Ligue o NFC do tablet e permita o acesso.');
-      else if (!nfcOk) esperarToque();
+      if (!nfcOk) esperarToque();
     });
   }
   function aviso(t) {
@@ -312,7 +308,13 @@
   // Camera ligada o tempo todo enquanto o app estiver aberto (desliga ao sair do app e volta ao retornar).
   var camOn = lerLS('imac_cam', true) !== false;
   var camStream = null, camLoop = null, camIniciando = false, camNegada = false, camBusy = false, detector = null;
+  var camLado = lerLS('imac_cam_lado', 'environment') === 'user' ? 'user' : 'environment';
   function textoCam(t) { document.getElementById('cammsg').textContent = t; }
+  function botaoGirar() {
+    var b = document.getElementById('girar'), frontal = camLado === 'user';
+    b.textContent = frontal ? 'Girar: frontal' : 'Girar: traseira';
+    document.getElementById('cam').classList.toggle('frontal', frontal);
+  }
   function botaoCam() { document.getElementById('camtog').textContent = camOn ? 'Câmera: ligada' : 'Câmera: desligada'; }
   function pararCamera() {
     clearInterval(camLoop); camLoop = null;
@@ -330,7 +332,8 @@
     try { detector = detector || new BarcodeDetector({ formats: ['qr_code'] }); }
     catch (e) { camNegada = true; textoCam('Não foi possível ativar o leitor de QR Code.'); return; }
     camIniciando = true; textoCam('Ligando a câmera…');
-    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+    botaoGirar();
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: camLado }, width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
       .then(function (s) { camStream = s; v.srcObject = s; return v.play(); })
       .then(function () {
         camIniciando = false; textoCam('Mostre o QR Code do crachá para a câmera');
@@ -353,6 +356,12 @@
     if (camOn) iniciarCamera(); else { pararCamera(); document.getElementById('camwrap').style.display = 'none'; }
   });
   botaoCam();
+  botaoGirar();
+  document.getElementById('girar').addEventListener('click', function () {
+    camLado = camLado === 'user' ? 'environment' : 'user';
+    gravarLS('imac_cam_lado', camLado);
+    camNegada = false; pararCamera(); botaoGirar(); iniciarCamera();
+  });
 
   // Leitor do coletor (DataWedge no modo teclado): o QR chega como teclas rapidas terminadas em Enter.
   var buffer = '', ultimaTecla = 0;
