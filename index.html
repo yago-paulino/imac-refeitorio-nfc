@@ -130,7 +130,7 @@
     if (!cfg()) { configurar(); return; }
     var r = refeicaoDe(new Date());
     var logo = document.createElement('img'); logo.src = 'scanme.png'; logo.alt = 'Scan me'; logo.className = 'ico scanme'; c.appendChild(logo);
-    c.appendChild(el('div', 'grande', 'Mostre o QR Code do crachá'));
+    c.appendChild(el('div', 'grande', 'Apresente seu QR Code '));
     c.appendChild(tag(r.nome));
     c.appendChild(el('div', 'peq', r.janela));
     if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
