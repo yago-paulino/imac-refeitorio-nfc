@@ -1,4 +1,4 @@
-var VERSAO = 'imac-nfc-v2';
+var VERSAO = 'imac-nfc-v3';
 var ARQUIVOS = ['./', './index.html', './manifest.webmanifest', './nfc.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', function (e) {
