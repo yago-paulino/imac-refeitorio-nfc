@@ -19,7 +19,10 @@
   .topo .rel { padding:0 22px; display:flex; align-items:center; }
   .faixa { background:#f2a93c; color:#5b4636; padding:5px 22px; font-size:13px; font-weight:bold; }
   #aviso { display:none; background:#9a4a35; color:#fff; padding:10px 22px; font-size:15px; font-weight:bold; text-align:center; }
-  #corpo { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
+  #corpo { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:20px; text-align:center; }
+  #camwrap { display:none; position:relative; background:#000; height:200px; flex:0 0 auto; }
+  #cam { width:100%; height:100%; object-fit:cover; display:block; }
+  #cammsg { position:absolute; left:0; right:0; bottom:0; background:rgba(91,70,54,.88); color:#ffc20e; font-size:14px; font-weight:bold; padding:5px 10px; text-align:center; }
   .grande { font-size:34px; font-weight:bold; }
   .medio { font-size:20px; }
   .peq { font-size:14px; color:#80705f; }
@@ -36,7 +39,9 @@
   .form input { font-size:16px; padding:10px; border:2px solid #5b4636; border-radius:8px; width:100%; }
   .erro { color:#9a4a35; font-weight:bold; font-size:14px; }
   @media (max-width:600px) {
-    #corpo { padding:16px; gap:12px; }
+    #corpo { padding:12px 16px; gap:10px; }
+    #camwrap { height:130px; }
+    .ico { width:80px; height:80px; }
     .grande { font-size:clamp(22px,7vw,34px); overflow-wrap:anywhere; max-width:100%; }
     .medio { font-size:17px; }
     .tag { font-size:17px; padding:6px 16px; max-width:100%; }
@@ -57,13 +62,14 @@
 </div>
 <div class="faixa">Indústria de Massas Congeladas · Refeições Saudáveis</div>
 <div id="aviso">Sem internet. Os registros ficam salvos no tablet e são enviados sozinhos quando a conexão voltar.</div>
+<div id="camwrap"><video id="cam" playsinline muted autoplay></video><div id="cammsg">Ligando a câmera…</div></div>
 <div id="corpo"></div>
 <div class="rodape">
   <span><span class="ponto" id="ponto"></span><span id="conexao"></span></span>
   <span id="pend"></span>
   <span id="ultima"></span>
   <span>Registros hoje: <b id="cont">0</b></span>
-  <span id="manual"><input id="cod" placeholder="Nome" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
+  <span id="manual"><input id="cod" placeholder="Nome" autocomplete="off"><button id="enviar" type="button">Registrar</button><button id="camtog" type="button" class="mini" title="Ligar ou desligar a câmera">Câmera</button><button id="cfg" type="button" class="mini" title="Configuração">Config.</button></span>
 </div>
 
 <script>
@@ -122,19 +128,21 @@
     if (!cfg()) { configurar(); return; }
     var r = refeicaoDe(new Date());
     var logo = document.createElement('img'); logo.src = 'nfc.png'; logo.alt = 'NFC'; logo.className = 'ico'; c.appendChild(logo);
-    c.appendChild(el('div', 'grande', 'Aproxime seu cartão'));
+    c.appendChild(el('div', 'grande', 'Mostre o QR Code do crachá'));
     c.appendChild(tag(r.nome));
     c.appendChild(el('div', 'peq', r.janela));
     if (erroChave) c.appendChild(el('div', 'erro', 'A chave de acesso foi recusada. Toque em Config. e confira os dados.'));
-    if (!nfcOk) {
+    if (!nfcOk && 'NDEFReader' in window) {
       var b = el('button', '', 'Iniciar leitura do cartão');
       b.addEventListener('click', function () { iniciarNFC(true); });
       c.appendChild(b);
     }
+    iniciarCamera();
   }
 
   function configurar() {
     clearTimeout(timer);
+    pararCamera(); document.getElementById('camwrap').style.display = 'none';
     var c = document.getElementById('corpo'); c.innerHTML = '';
     var atual = cfg() || { url: '', key: '' };
     var f = el('div', 'form');
@@ -280,6 +288,71 @@
     a.textContent = t;
   }
 
+  // Leitura de QR Code (camera ou leitor do coletor): o QR traz o nome da pessoa.
+  // Tambem aceita o codigo do cartao. Enquanto o mesmo QR continua na frente da camera, nao registra de novo.
+  var vistos = {};
+  function lerCodigo(bruto) {
+    if (!cfg()) return;
+    var texto = String(bruto || '').replace(/\s+/g, ' ').trim();
+    if (texto.length < 3) return;
+    var agora = Date.now(), chave = semAcento(texto), antes = vistos[chave] || 0;
+    vistos[chave] = agora;
+    if (agora - antes < 10000) return;
+    var pessoas = lerLS(K_PESSOAS, { pessoas: {} }).pessoas || {};
+    var uid = norm(texto);
+    if (pessoas[uid]) { registrar(uid); return; }
+    var r = acharPorNome(texto);
+    if (r.uid) { registrar(r.uid); return; }
+    if (/^[0-9A-Fa-f:\- ]{8,}$/.test(texto) && uid.length >= 8) { registrar(uid); return; }
+    aviso(r.msg);
+  }
+
+  // Camera ligada o tempo todo enquanto o app estiver aberto (desliga ao sair do app e volta ao retornar).
+  var camOn = lerLS('imac_cam', true) !== false;
+  var camStream = null, camLoop = null, camIniciando = false, camNegada = false, camBusy = false, detector = null;
+  function textoCam(t) { document.getElementById('cammsg').textContent = t; }
+  function botaoCam() { document.getElementById('camtog').textContent = camOn ? 'Câmera: ligada' : 'Câmera: desligada'; }
+  function pararCamera() {
+    clearInterval(camLoop); camLoop = null;
+    if (camStream) { camStream.getTracks().forEach(function (t) { t.stop(); }); camStream = null; }
+    var v = document.getElementById('cam'); if (v) v.srcObject = null;
+  }
+  function iniciarCamera() {
+    var w = document.getElementById('camwrap'), v = document.getElementById('cam');
+    if (!camOn || !cfg() || document.querySelector('.form')) { pararCamera(); w.style.display = 'none'; return; }
+    w.style.display = 'block';
+    if (camStream || camIniciando || camNegada) return;
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      camNegada = true; textoCam('Câmera sem leitura de QR neste navegador. Use o leitor do coletor.'); return;
+    }
+    try { detector = detector || new BarcodeDetector({ formats: ['qr_code'] }); }
+    catch (e) { camNegada = true; textoCam('Não foi possível ativar o leitor de QR Code.'); return; }
+    camIniciando = true; textoCam('Ligando a câmera…');
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false })
+      .then(function (s) { camStream = s; v.srcObject = s; return v.play(); })
+      .then(function () {
+        camIniciando = false; textoCam('Mostre o QR Code do crachá para a câmera');
+        clearInterval(camLoop);
+        camLoop = setInterval(function () {
+          if (camBusy || v.readyState < 2) return;
+          camBusy = true;
+          detector.detect(v).then(function (achados) {
+            if (achados && achados.length) lerCodigo(achados[0].rawValue);
+          }).catch(function () {}).then(function () { camBusy = false; });
+        }, 300);
+      })
+      .catch(function () {
+        camIniciando = false; camNegada = true; pararCamera();
+        textoCam('Câmera bloqueada. Permita o acesso à câmera e toque em Câmera.');
+      });
+  }
+  document.getElementById('camtog').addEventListener('click', function () {
+    camOn = !camOn; gravarLS('imac_cam', camOn); camNegada = false; botaoCam();
+    if (camOn) iniciarCamera(); else { pararCamera(); document.getElementById('camwrap').style.display = 'none'; }
+  });
+  botaoCam();
+
+  // Leitor do coletor (DataWedge no modo teclado): o QR chega como teclas rapidas terminadas em Enter.
   var buffer = '', ultimaTecla = 0;
   document.addEventListener('keydown', function (e) {
     var t = e.target && e.target.tagName;
@@ -287,7 +360,7 @@
     var agora = Date.now();
     if (agora - ultimaTecla > 120) buffer = '';
     ultimaTecla = agora;
-    if (e.key === 'Enter') { if (buffer.length >= 4) registrar(buffer); buffer = ''; }
+    if (e.key === 'Enter') { if (buffer.length >= 3) lerCodigo(buffer); buffer = ''; }
     else if (e.key.length === 1) buffer += e.key;
   });
   document.getElementById('enviar').addEventListener('click', registrarManual);
@@ -303,7 +376,8 @@
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { manterTelaLigada(); iniciarNFC(false); }
+    if (document.hidden) { pararCamera(); }
+    else { manterTelaLigada(); iniciarNFC(false); iniciarCamera(); }
   });
   manterTelaLigada();
 
